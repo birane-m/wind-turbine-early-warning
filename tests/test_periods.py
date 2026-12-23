@@ -1,7 +1,9 @@
 """Tests des périodes : visites, arrêts récents et remplacements."""
 
 import pandas as pd
+import pytest
 
+from early_warning.farms import FARMS
 from early_warning.periods import find_visits, inside, label_periods, load_replacements
 
 NO_REPLACEMENT = load_replacements().iloc[:0]
@@ -82,8 +84,9 @@ def test_months_before_a_replacement_are_not_healthy():
     assert at(table, "healthy", "2022-06-25")
 
 
-def test_reference_file_is_consistent():
-    replacements = load_replacements()
+@pytest.mark.parametrize("farm", FARMS.values(), ids=lambda farm: farm.name)
+def test_reference_file_is_consistent(farm):
+    replacements = load_replacements(farm.replacements)
     assert replacements["turbine"].is_unique
     assert (replacements["back_in_service"] > replacements["stop"]).all()
-    assert set(replacements["kind"]) == {"failure", "planned", "ambiguous"}
+    assert set(replacements["kind"]) <= {"failure", "planned", "ambiguous"}

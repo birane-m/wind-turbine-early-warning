@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from early_warning.alerts import anomaly_score, count_alerts, find_alerts, lowest_threshold, scores_by_turbine, threshold_grid
-from early_warning.evaluation import chance_level, evaluate
+from early_warning.evaluation import chance_level, evaluate, observed_years
 
 
 def hourly_series(start, end, value=0.0):
@@ -114,3 +114,19 @@ def test_chance_level_of_silent_and_permanent_alerts():
     always = {1: hourly_series("2021-06-01", "2022-12-31", 9.0)}
     assert chance_level(silent, 5, case, "2022-01-01", "2022-12-31") == 0
     assert chance_level(always, 5, case, "2022-01-01", "2022-12-31") == 1
+
+
+def test_only_observed_days_are_counted():
+    score = hourly_series("2022-01-01", "2022-12-31 23:00")
+    score = score.drop(score["2022-03-01":"2022-03-31"].index)
+    case = one_case("2022-10-01", "2022-10-05")
+    years = observed_years({1: score}, case, "2022-01-01", "2023-01-01")
+    # 365 jours, moins 31 sans données, moins la période du 3 juillet au 19 octobre.
+    assert years == pytest.approx((365 - 31 - 109) / 365.25, abs=2 / 365.25)
+
+
+def test_chance_level_can_ignore_dates_without_data():
+    score = hourly_series("2022-01-01", "2022-06-30", 9.0)
+    case = one_case("2025-01-01", "2025-01-02")
+    assert chance_level({1: score}, 5, case, "2022-01-08", "2022-12-31") < 0.6
+    assert chance_level({1: score}, 5, case, "2022-01-08", "2022-12-31", observed_only=True) == 1

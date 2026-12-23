@@ -1,12 +1,13 @@
-"""Télécharge les données du parc éolien de Kelmarsh depuis Zenodo.
+"""Télécharge les données des parcs éoliens depuis Zenodo.
 
-Source  : Kelmarsh wind farm data, Cubico Sustainable Investments
-          https://zenodo.org/records/16807551
-Licence : CC-BY-4.0
+Sources : Cubico Sustainable Investments, licence CC-BY-4.0
+          Kelmarsh     https://zenodo.org/records/16807551
+          Penmanshiel  https://zenodo.org/records/16807304
 
 Exemples :
-    python3 download_data.py                    # toutes les années (environ 3,7 Go)
-    python3 download_data.py --years 2021 2022  # certaines années seulement
+    python3 download_data.py                       # Kelmarsh (environ 3,7 Go)
+    python3 download_data.py --farm penmanshiel    # Penmanshiel (environ 7,4 Go)
+    python3 download_data.py --years 2021 2022     # certaines années seulement
 
 Un fichier déjà téléchargé et intact n'est pas repris.
 Un téléchargement interrompu reprend là où il s'est arrêté.
@@ -18,18 +19,20 @@ import json
 import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
-from pathlib import Path
 
-RECORD_URL = "https://zenodo.org/api/records/16807551"
-FILE_URL = "https://zenodo.org/records/16807551/files/{name}?download=1"
-HEADERS = {"User-Agent": "kelmarsh-download/1.0"}
+from early_warning.farms import FARMS, add_farm_argument
+
+RECORD_URL = "https://zenodo.org/api/records/{record}"
+FILE_URL = "https://zenodo.org/records/{record}/files/{name}?download=1"
+HEADERS = {"User-Agent": "wind-turbine-early-warning/1.0"}
 BLOCK = 1024 * 1024  # lecture par blocs de 1 Mo
 
 
-def list_files():
+def list_files(record_number):
     """Renvoie {nom: (taille en octets, somme MD5)} pour les fichiers du dépôt."""
-    request = urllib.request.Request(RECORD_URL, headers=HEADERS)
+    request = urllib.request.Request(RECORD_URL.format(record=record_number), headers=HEADERS)
     with urllib.request.urlopen(request, timeout=60) as response:
         record = json.load(response)
     return {
@@ -39,10 +42,10 @@ def list_files():
 
 
 def select_files(names, years):
-    """Garde les archives SCADA des années voulues et les deux petits CSV."""
+    """Garde les archives SCADA des années voulues et les petits CSV."""
     selected = []
     for name in sorted(names):
-        scada = re.match(r"Kelmarsh_SCADA_(\d{4})_", name)
+        scada = re.match(r"[A-Za-z]+_SCADA_(\d{4})_", name)
         if scada and (not years or int(scada.group(1)) in years):
             selected.append(name)
         elif name.endswith(".csv"):
@@ -58,7 +61,7 @@ def md5(path):
     return digest.hexdigest()
 
 
-def download(name, size, checksum, folder):
+def download(record_number, name, size, checksum, folder):
     """Télécharge un fichier, puis vérifie sa somme MD5."""
     target = folder / name
     if target.exists() and target.stat().st_size == size and md5(target) == checksum:
@@ -76,7 +79,8 @@ def download(name, size, checksum, folder):
         headers = dict(HEADERS)
         if done:
             headers["Range"] = f"bytes={done}-"
-        request = urllib.request.Request(FILE_URL.format(name=name), headers=headers)
+        request = urllib.request.Request(
+            FILE_URL.format(record=record_number, name=urllib.parse.quote(name)), headers=headers)
         with urllib.request.urlopen(request, timeout=60) as response:
             # 206 : le serveur accepte la reprise. Sinon on repart de zéro.
             resume = response.status == 206
@@ -96,13 +100,14 @@ def download(name, size, checksum, folder):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Télécharge les données de Kelmarsh.")
+    parser = argparse.ArgumentParser(description="Télécharge les données d'un parc.")
     parser.add_argument("--years", type=int, nargs="*", help="années voulues (toutes par défaut)")
-    parser.add_argument("--folder", type=Path, default=Path("data/raw"))
+    add_farm_argument(parser)
     args = parser.parse_args()
 
-    args.folder.mkdir(parents=True, exist_ok=True)
-    files = list_files()
+    farm = FARMS[args.farm]
+    farm.raw.mkdir(parents=True, exist_ok=True)
+    files = list_files(farm.record)
     selected = select_files(files, args.years)
     total = sum(files[name][0] for name in selected)
     print(f"{len(selected)} fichiers, {total / 1e9:.1f} Go au total")
@@ -110,7 +115,7 @@ def main():
     failures = 0
     for name in selected:
         try:
-            download(name, *files[name], args.folder)
+            download(farm.record, name, *files[name], farm.raw)
         except (urllib.error.URLError, OSError, RuntimeError) as error:
             print(f"\n{name} : échec ({error})")
             failures += 1

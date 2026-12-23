@@ -58,10 +58,27 @@ def evaluate(scores, threshold, replacements, start, end):
     return cases, false_alarms, watched_days / 365.25
 
 
-def chance_level(scores, threshold, replacements, start, end, step_days=7):
+def observed_years(scores, replacements, start, end):
+    """Années de surveillance réelles, hors périodes rattachées à un remplacement.
+
+    On ne compte que les jours où un score existe : utile quand il manque des mois
+    entiers de données pour certaines éoliennes.
+    """
+    days = 0
+    for turbine, score in scores.items():
+        dates = pd.DatetimeIndex(score.index[(score.index >= start) & (score.index < end)])
+        for case in replacements[replacements["turbine"] == turbine].itertuples():
+            first, last = linked_period(case)
+            dates = dates[(dates < first) | (dates > last)]
+        days += dates.normalize().nunique()
+    return days / 365.25
+
+
+def chance_level(scores, threshold, replacements, start, end, step_days=7, observed_only=False):
     """Part de dates quelconques, loin de tout remplacement, qui seraient « détectées ».
 
     Elle dit ce que vaudrait la détection si les alertes tombaient au hasard.
+    Avec `observed_only`, les dates sans aucun score récent sont écartées.
     """
     found = total = 0
     for turbine, score in scores.items():
@@ -70,6 +87,9 @@ def chance_level(scores, threshold, replacements, start, end, step_days=7):
         for date in pd.date_range(start, end, freq=f"{step_days}D"):
             periods = [linked_period(case) for case in own.itertuples()]
             if any(first <= date <= last for first, last in periods):
+                continue
+            recent = score[(score.index < date) & (score.index >= date - pd.Timedelta(days=ACTIVE_DAYS))]
+            if observed_only and recent.empty:
                 continue
             total += 1
             found += lead_days(alerts, date) is not None

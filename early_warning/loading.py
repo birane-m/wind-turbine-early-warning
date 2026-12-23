@@ -1,4 +1,4 @@
-"""Lecture des archives de Kelmarsh : mesures toutes les 10 minutes et événements."""
+"""Lecture des archives publiées par Cubico : mesures toutes les 10 minutes et événements."""
 
 import io
 import re
@@ -90,7 +90,7 @@ def list_members(archive, prefix):
 
 
 def turbine_number(member):
-    return int(re.search(r"Kelmarsh_(\d+)_", Path(member).name).group(1))
+    return int(re.search(r"_(?:Kelmarsh|Penmanshiel)_(\d+)_", Path(member).name).group(1))
 
 
 def signal_name(column):

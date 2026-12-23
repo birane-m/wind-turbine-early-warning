@@ -1,16 +1,19 @@
-"""Construit les tables de travail en Parquet à partir des archives de Kelmarsh.
+"""Construit les tables de travail en Parquet à partir des archives d'un parc.
 
-Exemple :
-    python3 build_dataset.py    # lit data/raw, écrit dans data/processed
+Exemples :
+    python3 build_dataset.py                     # Kelmarsh
+    python3 build_dataset.py --farm penmanshiel
+    python3 build_dataset.py --events-only       # journaux seuls, plus rapide
 
-Fichiers produits :
+Fichiers produits, dans le dossier processed du parc :
     measures.parquet   mesures toutes les 10 minutes, par éolienne, avec les périodes
     events.parquet     journaux d'événements
+    comments.csv       événements commentés, d'où viennent les remplacements connus
 """
 
 import argparse
-from pathlib import Path
 
+from early_warning.farms import FARMS, add_farm_argument
 from early_warning.loading import load_events, load_measures
 from early_warning.periods import label_periods, load_replacements
 
@@ -26,24 +29,29 @@ def show_share(title, mask, turbine, year):
 
 def main():
     parser = argparse.ArgumentParser(description="Construit les tables en Parquet.")
-    parser.add_argument("--raw", type=Path, default=Path("data/raw"))
-    parser.add_argument("--out", type=Path, default=Path("data/processed"))
+    add_farm_argument(parser)
+    parser.add_argument("--events-only", action="store_true",
+                        help="ne lit que les journaux d'événements")
     args = parser.parse_args()
 
-    archives = sorted(args.raw.glob("Kelmarsh_SCADA_*.zip"))
-    if not archives:
-        raise SystemExit(f"Aucune archive dans {args.raw} : lancer d'abord download_data.py")
-    args.out.mkdir(parents=True, exist_ok=True)
+    farm = FARMS[args.farm]
+    archives = farm.archives()
+    out = farm.processed
+    out.mkdir(parents=True, exist_ok=True)
 
     print("Lecture des événements...")
     events = load_events(archives)
-    events.to_parquet(args.out / "events.parquet", index=False)
-    print(f"  {len(events)} événements, {events['comment'].notna().sum()} commentés")
+    events.to_parquet(out / "events.parquet", index=False)
+    comments = events[events["comment"].notna()]
+    comments.to_csv(out / "comments.csv", index=False)
+    print(f"  {len(events)} événements, {len(comments)} commentés")
+    if args.events_only:
+        return
 
     print("Lecture des mesures...")
     measures, removed = load_measures(archives)
-    measures = label_periods(measures, events, load_replacements())
-    measures.to_parquet(args.out / "measures.parquet", index=False)
+    measures = label_periods(measures, events, load_replacements(farm.replacements))
+    measures.to_parquet(out / "measures.parquet", index=False)
     print(f"  {len(measures)} lignes, du {measures['time'].min()} au {measures['time'].max()}")
 
     print("\nValeurs impossibles retirées, par signal :")
