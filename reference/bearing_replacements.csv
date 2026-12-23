@@ -1,0 +1,6 @@
+turbine,stop,back_in_service,kind,evidence
+4,2022-02-08 22:56:57,2022-03-11 13:06:20,failure,NDE Bearing Failure confirmed
+1,2022-06-20 09:03:38,2022-06-21 09:58:29,planned,Proactive NDE bearing replacement (noise detected)
+2,2022-11-20 15:52:51,2022-11-29 13:30:32,failure,NDE bearing
+3,2023-05-25 08:10:22,2023-05-26 10:02:33,planned,NDE Bearing Replacement
+6,2024-08-31 10:52:37,2024-09-17 12:39:24,ambiguous,Stopped for a speed sensor; bearing issue noted on 2024-09-04
