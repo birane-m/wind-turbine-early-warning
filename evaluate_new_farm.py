@@ -8,6 +8,9 @@ Deux seuils sont comparés :
     transferred   celui de Kelmarsh, lu dans results/alert_summary.csv
     recalibrated  celui que donne la même règle de budget sur 2019 à 2021
 
+Comme à Kelmarsh, le résultat principal garde les jours qui suivent une longue
+visite (skip_visits = False) et la variante les ignore (skip_visits = True).
+
 Exemple :
     python3 evaluate_new_farm.py    # après build_dataset.py --farm penmanshiel
 
@@ -16,6 +19,7 @@ Fichiers produits, dans results/penmanshiel :
 """
 
 import argparse
+from itertools import product
 
 import pandas as pd
 
@@ -54,17 +58,18 @@ def predict(hourly, features):
 def evaluate_thresholds(predictions, replacements, reference):
     """Compare le seuil repris de Kelmarsh et le seuil recalculé sur le nouveau parc."""
     summary, all_cases, all_false = [], [], []
-    for name in MODELS:
+    for name, skip_visits in product(MODELS, (False, True)):
         scores = scores_by_turbine(predictions, predictions[TARGET] - predictions[name],
-                                   WINDOW_DAYS, baseline=True, skip_visits=False)
+                                   WINDOW_DAYS, baseline=True, skip_visits=skip_visits)
         years = observed_years(scores, replacements, *TEST)
-        kelmarsh = reference[(reference["model"] == name) & ~reference["skip_visits"]]
+        kelmarsh = reference[(reference["model"] == name)
+                             & (reference["skip_visits"] == skip_visits)]
         thresholds = {
             "transferred": kelmarsh["threshold"].iloc[0],
             "recalibrated": lowest_threshold(scores, *TUNING, ALERTS_PER_YEAR),
         }
         for origin, threshold in thresholds.items():
-            label = {"model": name, "origin": origin}
+            label = {"model": name, "skip_visits": skip_visits, "origin": origin}
             cases, false_alarms, _ = evaluate(scores, threshold, replacements, *TEST)
             summary.append({
                 **label, "threshold": threshold,
@@ -105,7 +110,8 @@ def main():
     print(f"\nAlertes à {farm.name}, 2022 à 2024 :")
     print(summary.round(2).to_string(index=False))
     print("\nJours d'anticipation (vide : non détecté) :")
-    print(cases[["turbine", "stop", "kind", "model", "origin", "lead_days"]].to_string(index=False))
+    print(cases.pivot(index=["model", "skip_visits", "origin"], columns="turbine",
+                      values="lead_days").add_prefix("T").to_string())
 
 
 if __name__ == "__main__":

@@ -1,0 +1,17 @@
+turbine,kind,stop,lead_days,model,skip_visits,origin
+4,planned,2023-05-15 10:40:16,,mean,False,transferred
+12,planned,2024-03-06 08:35:03,,mean,False,transferred
+4,planned,2023-05-15 10:40:16,,mean,False,recalibrated
+12,planned,2024-03-06 08:35:03,,mean,False,recalibrated
+4,planned,2023-05-15 10:40:16,,mean,True,transferred
+12,planned,2024-03-06 08:35:03,,mean,True,transferred
+4,planned,2023-05-15 10:40:16,,mean,True,recalibrated
+12,planned,2024-03-06 08:35:03,,mean,True,recalibrated
+4,planned,2023-05-15 10:40:16,20.5,ridge,False,transferred
+12,planned,2024-03-06 08:35:03,,ridge,False,transferred
+4,planned,2023-05-15 10:40:16,19.0,ridge,False,recalibrated
+12,planned,2024-03-06 08:35:03,,ridge,False,recalibrated
+4,planned,2023-05-15 10:40:16,,ridge,True,transferred
+12,planned,2024-03-06 08:35:03,,ridge,True,transferred
+4,planned,2023-05-15 10:40:16,,ridge,True,recalibrated
+12,planned,2024-03-06 08:35:03,,ridge,True,recalibrated
