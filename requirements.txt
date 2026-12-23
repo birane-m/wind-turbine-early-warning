@@ -1,0 +1,7 @@
+pandas>=3.0
+pyarrow
+scikit-learn
+matplotlib
+pytest
+ipykernel
+nbconvert
