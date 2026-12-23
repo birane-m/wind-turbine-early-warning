@@ -1,25 +1,32 @@
 # Détecter l'usure d'un roulement d'éolienne avant l'arrêt
 
-Un roulement qui s'use chauffe plus que prévu. Ce projet apprend la température normale du roulement arrière de la génératrice sur six éoliennes réelles, puis déclenche une alerte quand l'écart entre la mesure et la prédiction devient durable.
+Un roulement qui s'use chauffe plus que prévu. Ce projet apprend la température normale du roulement arrière de la génératrice sur des éoliennes réelles, puis déclenche une alerte quand l'écart entre la mesure et la prédiction devient durable.
 
-**Sur trois années de test (2022 à 2024), les cinq remplacements de roulement connus sont signalés, 25 jours à l'avance en médiane, avec environ une fausse alarme par éolienne et par an.**
+- **Kelmarsh, 6 éoliennes :** les cinq remplacements de roulement connus sont signalés, 25 jours à l'avance en médiane, avec environ une fausse alarme par éolienne et par an.
+- **Penmanshiel, 14 éoliennes, sans nouveau réglage :** le taux de fausses alarmes reste comparable, mais un seul des deux remplacements est signalé.
 
-![Score d'anomalie avant les cinq remplacements](figures/bearing_replacements.png)
+Les deux tests portent sur 2022 à 2024.
+
+![Score d'anomalie avant les cinq remplacements de Kelmarsh](figures/bearing_replacements.png)
 
 ## Le problème
 
-Une panne de roulement peut immobiliser une éolienne plusieurs semaines : l'éolienne 4 est restée arrêtée du 8 février au 11 mars 2022. Prévenir l'exploitant assez tôt lui permet de commander la pièce et de choisir la date d'intervention.
+Une panne de roulement peut immobiliser une éolienne plusieurs semaines : à Kelmarsh, l'éolienne 4 est restée arrêtée du 8 février au 11 mars 2022. Prévenir l'exploitant assez tôt lui permet de commander la pièce et de choisir la date d'intervention.
 
 La température brute ne suffit pas, car elle dépend surtout du vent, de la charge et du temps qu'il fait. Il faut donc la comparer à ce qu'elle devrait être dans les mêmes conditions.
 
 ## Les données
 
-Le parc de Kelmarsh (Royaume-Uni) compte six éoliennes Senvion MM92. Les données publiques couvrent 2016 à 2024 :
+Les données publiques de deux parcs britanniques couvrent 2016 à 2024 : une ligne de mesures toutes les 10 minutes par éolienne, et un journal des arrêts, des alarmes et des commentaires de maintenance.
 
-- 2,8 millions de lignes de mesures, une toutes les 10 minutes par éolienne ;
-- 503 470 événements : arrêts, alarmes et commentaires de maintenance.
+| Parc | Éoliennes | Lignes de mesures | Événements | Remplacements connus |
+|---|---|---|---|---|
+| Kelmarsh | 6 Senvion MM92 | 2,8 millions | 503 470 | 5 |
+| Penmanshiel | 14 Senvion MM82 | 5,8 millions | 1 056 488 | 2 |
 
-Les commentaires des techniciens ont permis d'identifier cinq remplacements du roulement arrière, listés avec leur preuve dans [`reference/bearing_replacements.csv`](reference/bearing_replacements.csv).
+La méthode a été mise au point sur Kelmarsh. Penmanshiel sert seulement à la vérifier.
+
+Les remplacements du roulement arrière viennent des commentaires des techniciens. Ils sont listés avec leur preuve dans le dossier [`reference/`](reference).
 
 ## La méthode
 
@@ -36,7 +43,7 @@ Le découpage est strictement temporel :
 | 2019 à 2021 | choix du seuil, avec un budget d'une alerte par éolienne et par an |
 | 2022 à 2024 | test |
 
-## Les résultats
+## Les résultats à Kelmarsh
 
 ### Prédire la température normale
 
@@ -96,17 +103,40 @@ Les cinq cas restent détectés et le nombre de fausses alarmes ne change pas. P
 
 Une alerte qui touche les 90 jours précédant un arrêt est rattachée au remplacement et n'est pas comptée comme fausse. C'est le cas de la hausse de l'éolienne 2 au printemps 2022. Certaines fausses alarmes, comme celle de l'éolienne 3 en 2022, pourraient aussi signaler une usure réelle que le journal ne mentionne pas.
 
+## Un second parc, sans nouveau réglage
+
+La même méthode est appliquée à Penmanshiel. Seul le modèle de température est réappris sur ce parc, car les machines sont différentes. Le seuil reste celui de Kelmarsh, 1,5 °C. La liste des cas et le script ont été [publiés avant le calcul des résultats](https://github.com/birane-m/wind-turbine-early-warning/commit/3dcaac7f15413c8e3ea71347c506267bd41751ed).
+
+| Ridge, seuil de 1,5 °C | Kelmarsh | Penmanshiel |
+|---|---|---|
+| Remplacements signalés | 5 sur 5 | 1 sur 2 |
+| En ignorant l'après-visite | 5 sur 5 | 0 sur 2 |
+| Fausses alarmes par éolienne et par an | 0,97 | 0,85 |
+| Date quelconque « détectée » | 15 % | 4 % |
+| Erreur moyenne de 2022 à 2024 | 1,45 °C | 1,00 °C |
+
+À Penmanshiel, les fausses alarmes sont rapportées aux jours réellement mesurés, car les données de 2024 manquent pour neuf éoliennes.
+
+![Score avant les deux remplacements de Penmanshiel](figures/penmanshiel.png)
+
+- **Le seuil et le taux de fausses alarmes se transfèrent.** Recalculé sur ce parc, le seuil serait de 1,75 °C et donnerait les mêmes détections.
+- **La détection de l'éolienne 4 est fragile.** Le score monte juste après un entretien de deux jours et repasse sous le seuil avant l'arrêt. Cinq autres éoliennes ont eu une fausse alarme dans les deux semaines qui ont suivi la même campagne d'entretien.
+- **L'éolienne 12 n'est pas signalée.** Son score ne dépasse guère 0,5 °C. Ce remplacement était planifié : il a pu être décidé sur un autre signe que la température, ou avant que le roulement ne chauffe.
+
+Ce second test montre que la règle ne se dérègle pas sur d'autres machines, mais pas qu'elle y détecte l'usure de façon fiable.
+
 ## Les limites
 
-- **Cinq cas sur un seul parc.** C'est trop peu pour départager finement les méthodes ou garantir le même résultat ailleurs.
-- **Tous les cas ne sont pas des pannes.** Deux remplacements étaient planifiés. L'éolienne 6 s'est d'abord arrêtée pour un capteur de vitesse, et le roulement n'est cité que quatre jours plus tard.
-- **La panne la plus longue est vue tard.** L'éolienne 4 n'est signalée que 7,5 jours avant l'arrêt.
+- **Sept cas sur deux parcs.** C'est trop peu pour départager finement les méthodes ou estimer un vrai taux de détection.
+- **L'entretien et l'usure se confondent parfois.** Les deux font monter la température, et le score seul ne les distingue pas.
+- **Tous les cas ne sont pas des pannes.** Quatre remplacements sur sept étaient planifiés. À Kelmarsh, l'éolienne 6 s'est d'abord arrêtée pour un capteur de vitesse, et le roulement n'est cité que quatre jours plus tard.
+- **La panne la plus longue est vue tard.** L'éolienne 4 de Kelmarsh n'est signalée que 7,5 jours avant l'arrêt.
 - **Le journal est incomplet.** Aucun commentaire de maintenance n'apparaît avant 2022 : un remplacement plus ancien a pu passer inaperçu.
-- **Le test n'est pas totalement aveugle.** Une première exploration couvrait toutes les années. Le seuil a ensuite été choisi sur 2019 à 2021 seulement, mais une erreur dans le regroupement des alertes a été corrigée après la première évaluation.
+- **Le test de Kelmarsh n'est pas totalement aveugle.** Une première exploration couvrait toutes les années. Le seuil a ensuite été choisi sur 2019 à 2021 seulement, mais une erreur dans le regroupement des alertes a été corrigée après la première évaluation.
 
 ## Reproduire les résultats
 
-Il faut Python 3.12 ou plus récent et environ 4 Go d'espace pour les données. Aucune carte graphique n'est nécessaire.
+Il faut Python 3.12 ou plus récent et environ 4 Go d'espace pour Kelmarsh, 8 Go de plus pour Penmanshiel. Aucune carte graphique n'est nécessaire.
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
@@ -118,6 +148,12 @@ python3 train_models.py           # modèles de température normale
 python3 train_reconstruction.py   # ACP et autoencodeur
 python3 evaluate_alerts.py        # seuils, détections et fausses alarmes
 python3 make_figures.py           # figures
+
+# Second parc
+python3 download_data.py --farm penmanshiel    # 7,4 Go
+python3 build_dataset.py --farm penmanshiel
+python3 evaluate_new_farm.py
+python3 make_figures.py
 
 python3 -m pytest                 # tests, sans les données
 ```
@@ -133,7 +169,7 @@ python3 -m pytest                 # tests, sans les données
 
 ## Sources
 
-- **Données :** Plumley, C. et Takeuchi, R. (2025). *Kelmarsh wind farm data*, version 4. Zenodo. [doi.org/10.5281/zenodo.16807551](https://doi.org/10.5281/zenodo.16807551). Licence CC BY 4.0. Les données sont nettoyées et agrégées ici.
-- **Travail proche :** Tartt, K., Kazemi-Amiri, A. M., Nejad, A. R. et al. (2025). [*On confidence interval-based anomaly detection approach for temperature predictions of wind turbine drivetrains to assist in lifetime extension assessment*](https://doi.org/10.1007/s10010-025-00791-5). Forschung im Ingenieurwesen, 89, 57. L'article étudie le même roulement sur ce parc jusqu'en 2022.
+- **Données :** Plumley, C. et Takeuchi, R. (2025). *Kelmarsh wind farm data*, version 4, [doi.org/10.5281/zenodo.16807551](https://doi.org/10.5281/zenodo.16807551), et *Penmanshiel wind farm data*, version 3, [doi.org/10.5281/zenodo.16807304](https://doi.org/10.5281/zenodo.16807304). Zenodo, licence CC BY 4.0. Les données sont nettoyées et agrégées ici.
+- **Travail proche :** Tartt, K., Kazemi-Amiri, A. M., Nejad, A. R. et al. (2025). [*On confidence interval-based anomaly detection approach for temperature predictions of wind turbine drivetrains to assist in lifetime extension assessment*](https://doi.org/10.1007/s10010-025-00791-5). Forschung im Ingenieurwesen, 89, 57. L'article étudie le même roulement à Kelmarsh jusqu'en 2022.
 
 Projet de Papa Birane Mbengue, élève ingénieur en informatique à Sup Galilée. Code sous licence [MIT](LICENSE).
