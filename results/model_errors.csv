@@ -1,0 +1,7 @@
+model,settings,cv_mae,cv_rmse,tuning_mae,tuning_rmse,test_mae,test_rmse
+mean,{},2.805,3.693,2.86,3.866,2.892,3.739
+ridge,{'alpha': 1},0.883,1.341,1.179,2.197,1.449,2.044
+lasso,{'alpha': 0.001},0.89,1.351,1.183,2.202,1.45,2.046
+random_forest,{'min_samples_leaf': 5},0.936,1.447,1.193,2.217,1.44,2.05
+gradient_boosting,"{'max_leaf_nodes': 15, 'learning_rate': 0.1}",0.88,1.349,1.174,2.193,1.434,2.04
+perceptron,{'alpha': 0.001},0.878,1.328,1.179,2.184,1.44,2.027
